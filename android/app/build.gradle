@@ -16,8 +16,32 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (file('digitaltwin.jks').exists()) {
+            debug {
+                storeFile file('digitaltwin.jks')
+                storePassword '123456'
+                keyAlias 'digitaltwin'
+                keyPassword '123456'
+            }
+            release {
+                storeFile file('digitaltwin.jks')
+                storePassword '123456'
+                keyAlias 'digitaltwin'
+                keyPassword '123456'
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (signingConfigs.findByName('debug') != null) {
+                signingConfig signingConfigs.debug
+            }
+        }
         release {
+            if (signingConfigs.findByName('release') != null) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

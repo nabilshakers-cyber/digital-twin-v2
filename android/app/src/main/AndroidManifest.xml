@@ -22,6 +22,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="com.digitaltwin.taskmanager"
+                    android:host="gen-lang-client-0081444238.firebaseapp.com"
+                    android:path="/__/auth/handler" />
+            </intent-filter>
+
         </activity>
 
         <provider

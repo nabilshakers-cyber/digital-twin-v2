@@ -9,6 +9,21 @@ workflows:
     scripts:
       - name: Install Dependencies
         script: npm install --legacy-peer-deps
+      - name: Setup Android Keystore & Print SHA-1
+        script: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkey -v -keystore ~/.android/debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          echo "=== Debug Keystore SHA-1 ==="
+          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1|SHA256" || true
+          if [ -f android/app/digitaltwin.jks ]; then
+            echo "=== digitaltwin.jks SHA-1 ==="
+            keytool -list -v -keystore android/app/digitaltwin.jks -alias digitaltwin -storepass 123456 -keypass 123456 | grep -E "SHA1|SHA256" || true
+          fi
       - name: Build Web App
         script: npm run build
       - name: Sync Web Assets
