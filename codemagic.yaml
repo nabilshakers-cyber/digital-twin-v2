@@ -1,8 +1,9 @@
 workflows:
   android-build:
     name: Build Android APK
+    max_build_duration: 30
     environment:
-      node: latest
+      node: 20
       java: 21
       vars:
         VITE_API_BASE: "https://digital-twin-v2-o9dw.onrender.com"
@@ -11,23 +12,24 @@ workflows:
         script: npm install --legacy-peer-deps
       - name: Setup Android Keystore & Print SHA-1
         script: |
-          mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
+          if [ -f android/app/digitaltwin.jks ]; then
+            echo "=== Using fixed digitaltwin.jks ==="
+            mkdir -p ~/.android
+            cp android/app/digitaltwin.jks ~/.android/debug.keystore
+            keytool -list -v -keystore android/app/digitaltwin.jks -alias digitaltwin -storepass 123456 -keypass 123456 | grep -E "SHA1|SHA256" || true
+          else
+            mkdir -p ~/.android
             keytool -genkey -v -keystore ~/.android/debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
-          fi
-          echo "=== Debug Keystore SHA-1 ==="
-          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1|SHA256" || true
-          if [ -f android/app/digitaltwin.jks ]; then
-            echo "=== digitaltwin.jks SHA-1 ==="
-            keytool -list -v -keystore android/app/digitaltwin.jks -alias digitaltwin -storepass 123456 -keypass 123456 | grep -E "SHA1|SHA256" || true
+            echo "=== Generated Debug Keystore SHA-1 ==="
+            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1|SHA256" || true
           fi
       - name: Build Web App
-        script: npm run build
+        script: npx vite build
       - name: Sync Web Assets
-        script: npx cap sync
+        script: npx cap sync android
       - name: Build Android APK
         script: |
           cd android
