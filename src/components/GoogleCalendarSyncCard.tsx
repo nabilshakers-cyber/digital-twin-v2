@@ -202,7 +202,7 @@ export const GoogleCalendarSyncCard: React.FC<GoogleCalendarSyncCardProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-              مزامنة المواعيد من وإلى Google Calendar (للـ 14 يوماً القادمة) عبر Google Identity Services.
+              مزامنة المواعيد من وإلى Google Calendar (للـ 14 يوماً القادمة) عبر حساب Google.
             </p>
           </div>
         </div>

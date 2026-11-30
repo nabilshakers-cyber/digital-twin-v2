@@ -1,10 +1,15 @@
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { onAuthStateChanged } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { auth } from '../firebase';
 import { TimeBlock } from '../types';
 import { toLocalIsoDate } from './calendarUtils';
 
-export const SCOPES = ['https://www.googleapis.com/auth/calendar.events'] as const;
+export const SCOPES = [
+  'https://www.googleapis.com/auth/calendar',
+  'https://www.googleapis.com/auth/calendar.events',
+] as const;
 
 const GIS_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
 const GOOGLE_CALENDAR_EVENTS_ENDPOINT =
@@ -170,13 +175,83 @@ function loadGoogleIdentityServicesScript(): Promise<void> {
   return gisLoaderPromise;
 }
 
+async function connectGoogleCalendarNative(): Promise<string> {
+  if (!Capacitor.isPluginAvailable('FirebaseAuthentication')) {
+    throw new Error(
+      'إضافة FirebaseAuthentication الأصلية غير متوفرة على هذا الجهاز لمزامنة تقويم Google.'
+    );
+  }
+
+  const scopes = [...SCOPES];
+  let authResult = await FirebaseAuthentication.signInWithGoogle({
+    skipNativeAuth: true,
+    useCredentialManager: true,
+    scopes,
+  });
+
+  let accessToken =
+    typeof authResult.credential?.accessToken === 'string'
+      ? authResult.credential.accessToken.trim()
+      : '';
+
+  // Fallback for @capacitor-firebase/authentication when Credential Manager skips accessToken on already-consented accounts
+  if (!accessToken) {
+    authResult = await FirebaseAuthentication.signInWithGoogle({
+      skipNativeAuth: true,
+      useCredentialManager: false,
+      scopes,
+    });
+    accessToken =
+      typeof authResult.credential?.accessToken === 'string'
+        ? authResult.credential.accessToken.trim()
+        : '';
+  }
+
+  if (!accessToken) {
+    throw new Error(
+      `تعذر الحصول على accessToken لتقويم Google من الإضافة الأصلية (${JSON.stringify({
+        platform: Capacitor.getPlatform(),
+        hasCredential: Boolean(authResult.credential),
+        hasIdToken: Boolean(authResult.credential?.idToken),
+        providerId: authResult.credential?.providerId ?? null,
+      })})`
+    );
+  }
+
+  cachedAccessToken = accessToken;
+  cachedTokenExpiresAt = Date.now() + 3500 * 1000;
+  notifyAuthListeners();
+  return accessToken;
+}
+
 /**
- * Authenticates the user via Google Identity Services (OAuth 2.0 Token Client)
- * and caches the returned Calendar access token strictly in memory.
+ * Authenticates the user for Google Calendar access:
+ * - On native Android/iOS (Capacitor): uses native @capacitor-firebase/authentication
+ *   to request Calendar scopes and extract credential.accessToken without opening a WebView/popup.
+ * - On Web: uses Google Identity Services (OAuth 2.0 Token Client).
  */
 export async function connectGoogleCalendarWithGIS(
   promptMode: 'consent' | 'select_account' | '' = 'select_account'
 ): Promise<string> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      return await connectGoogleCalendarNative();
+    } catch (err) {
+      console.error('[GoogleCalendarSync] Native auth error:', err);
+      const code =
+        err && typeof err === 'object' && 'code' in err && err.code
+          ? String((err as { code: unknown }).code)
+          : '';
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof (err as { message?: unknown })?.message === 'string'
+            ? String((err as { message: string }).message)
+            : String(err);
+      throw new Error(code ? `${message} (code: ${code})` : message);
+    }
+  }
+
   await loadGoogleIdentityServicesScript();
 
   const clientId = firebaseConfig.oAuthClientId;
