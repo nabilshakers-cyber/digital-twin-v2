@@ -7,12 +7,13 @@ workflows:
       vars:
         PACKAGE_NAME: "com.digitaltwin.taskmanager"
         VITE_API_BASE: "https://digital-twin-v2-o9dw.onrender.com"
-      node: 22
+      node: latest
       java: 17
     scripts:
       - name: Install dependencies (fix Rollup darwin-arm64)
         script: |
           set -e
+          node -v
           rm -rf node_modules package-lock.json ~/.npm
           npm install --no-audit --no-fund --include=optional
           npm install --no-save @rollup/rollup-darwin-arm64 || true
@@ -25,6 +26,7 @@ workflows:
       - name: Sync Capacitor Android
         script: |
           set -e
+          node -v
           if [ ! -d "android" ]; then
             npx cap add android
           fi
