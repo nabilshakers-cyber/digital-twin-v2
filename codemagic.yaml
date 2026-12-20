@@ -1,39 +1,41 @@
 workflows:
-  android-build:
-    name: Build Android APK
-    max_build_duration: 30
+  digital-twin-android-apk:
+    name: Build Digital Twin Android APK
+    max_build_duration: 60
+    instance_type: mac_mini_m2
     environment:
-      node: 20
-      java: 21
       vars:
+        PACKAGE_NAME: "com.digitaltwin.taskmanager"
         VITE_API_BASE: "https://digital-twin-v2-o9dw.onrender.com"
+      node: 20
+      java: 17
     scripts:
-      - name: Install Dependencies
-        script: npm install --legacy-peer-deps
-      - name: Setup Android Keystore & Print SHA-1
+      - name: Install dependencies (fix Rollup darwin-arm64)
         script: |
-          if [ -f android/app/digitaltwin.jks ]; then
-            echo "=== Using fixed digitaltwin.jks ==="
-            mkdir -p ~/.android
-            cp android/app/digitaltwin.jks ~/.android/debug.keystore
-            keytool -list -v -keystore android/app/digitaltwin.jks -alias digitaltwin -storepass 123456 -keypass 123456 | grep -E "SHA1|SHA256" || true
-          else
-            mkdir -p ~/.android
-            keytool -genkey -v -keystore ~/.android/debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-            echo "=== Generated Debug Keystore SHA-1 ==="
-            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1|SHA256" || true
-          fi
+          set -e
+          rm -rf node_modules package-lock.json ~/.npm
+          npm install --no-audit --no-fund --include=optional
+          npm install --no-save @rollup/rollup-darwin-arm64 || true
+
       - name: Build Web App
-        script: npx vite build
-      - name: Sync Web Assets
-        script: npx cap sync android
+        script: |
+          set -e
+          npx vite build || (npm install --no-save @rollup/rollup-darwin-arm64 && npm run build)
+
+      - name: Sync Capacitor Android
+        script: |
+          set -e
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
       - name: Build Android APK
         script: |
+          set -e
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --stacktrace
     artifacts:
-      - android/app/build/outputs/apk/debug/*.apk
+      - android/app/build/outputs/**/*.apk
+      - android/app/build/outputs/**/mapping.txt
